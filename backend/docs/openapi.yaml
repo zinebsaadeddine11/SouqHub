@@ -1,0 +1,1173 @@
+openapi: 3.0.3
+info:
+  title: SouqHub Marketplace API
+  version: 1.0.0
+  description: >
+    API REST versionnée (/api/v1) de la marketplace multi-vendeurs SouqHub :
+    catalogue à facettes, panier/checkout avec réservation de stock atomique,
+    paiement Sandbox CMI/Payzone & COD, séquestre J+7, grand livre en partie double,
+    onboarding vendeur KYC (A1-A2), retours, litiges et avis vérifiés.
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Environnement local
+  - url: https://{firebase-host}/api/v1
+    description: Production via Firebase Hosting + Cloud Run
+    variables:
+      firebase-host:
+        default: souqhub-519320.web.app
+tags:
+  - name: Auth
+  - name: Catalog
+  - name: Addresses
+  - name: Checkout & Payments
+  - name: Orders & After-Sales
+  - name: Disputes
+  - name: Reviews
+  - name: Seller Onboarding
+  - name: Seller Operations
+  - name: Admin & Moderation
+  - name: Webhooks & Sandbox
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: SanctumToken
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-SouqHub-Signature
+      description: HMAC-SHA256 hexadécimal du corps JSON brut signé avec le secret du prestataire.
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [buyer, seller, collaborator, moderator, finance, admin]
+        is_seller:
+          type: boolean
+        seller_permission:
+          type: string
+          nullable: true
+          enum: [owner, catalog, orders]
+    ProductItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        image:
+          type: string
+          nullable: true
+        sku:
+          type: string
+        price_centimes:
+          type: integer
+        stock_physical:
+          type: integer
+        stock_reserved:
+          type: integer
+        category:
+          type: string
+        maker:
+          type: string
+    CheckoutItemInput:
+      type: object
+      required: [variant_id, quantity]
+      properties:
+        variant_id:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+    AddressInput:
+      type: object
+      required: [full_name, phone, address_line, city]
+      properties:
+        full_name:
+          type: string
+          maxLength: 120
+        phone:
+          type: string
+          maxLength: 30
+        address_line:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        postal_code:
+          type: string
+          nullable: true
+          maxLength: 20
+        is_default:
+          type: boolean
+    SellerApplication:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        shop_name:
+          type: string
+        status:
+          type: string
+          enum: [draft, pending, changes_requested, approved, rejected]
+        decision_reason:
+          type: string
+          nullable: true
+        identity_full_name:
+          type: string
+          nullable: true
+        identity_cin_masked:
+          type: string
+          nullable: true
+        identity_phone:
+          type: string
+          nullable: true
+        business_type:
+          type: string
+          nullable: true
+        company_name:
+          type: string
+          nullable: true
+        ice_number:
+          type: string
+          nullable: true
+        rc_number:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        business_address:
+          type: string
+          nullable: true
+        bank_name:
+          type: string
+          nullable: true
+        bank_account_holder:
+          type: string
+          nullable: true
+        rib_masked:
+          type: string
+          nullable: true
+        rib_encrypted_present:
+          type: boolean
+        terms_accepted:
+          type: boolean
+        terms_version:
+          type: string
+          nullable: true
+        terms_signed_name:
+          type: string
+          nullable: true
+        terms_signed_at:
+          type: string
+          format: date-time
+          nullable: true
+        terms_signature_hash:
+          type: string
+          nullable: true
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              document_type:
+                type: string
+                enum: [identity_card, business_registration, rib_certificate, other]
+              original_name:
+                type: string
+              mime_type:
+                type: string
+              size_bytes:
+                type: integer
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              action:
+                type: string
+              from_status:
+                type: string
+                nullable: true
+              to_status:
+                type: string
+              comment:
+                type: string
+                nullable: true
+              actor_name:
+                type: string
+                nullable: true
+              created_at:
+                type: string
+                format: date-time
+paths:
+  /auth/google/config:
+    get:
+      tags: [Auth]
+      summary: Récupérer le client ID Google OAuth public
+      responses:
+        '200':
+          description: Configuration Google OAuth
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  client_id:
+                    type: string
+                    nullable: true
+  /auth/google:
+    post:
+      tags: [Auth]
+      summary: Authentification via jeton d'identité Google (OIDC)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential:
+                  type: string
+      responses:
+        '200':
+          description: Session créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
+        '409':
+          description: Conflit d'e-mail existant sans liaison automatique
+        '422':
+          description: Jeton Google invalide
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Inscription de test (environnement testing uniquement)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '201': { description: Compte créé }
+        '404': { description: Désactivé hors environnement testing }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Connexion par mot de passe (environnement testing uniquement)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Jeton émis }
+        '404': { description: Désactivé hors environnement testing }
+  /auth/me:
+    get:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Profil de l'utilisateur connecté
+      responses:
+        '200':
+          description: Utilisateur courant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401': { description: Non authentifié }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Révoquer le jeton courant
+      responses:
+        '200': { description: Déconnexion confirmée }
+
+  /products:
+    get:
+      tags: [Catalog]
+      summary: Recherche plein texte à facettes sur le catalogue
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: maker
+          in: query
+          schema: { type: string }
+        - name: min_price
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: max_price
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [relevance, price_asc, price_desc, newest] }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 48 }
+      responses:
+        '200':
+          description: Résultats paginés et facettes dynamiques
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductItem'
+                  total: { type: integer }
+                  last_page: { type: integer }
+                  facets:
+                    type: object
+  /products/suggest:
+    get:
+      tags: [Catalog]
+      summary: Suggestions et autocomplétion de recherche
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Liste de suggestions
+  /categories:
+    get:
+      tags: [Catalog]
+      summary: Liste des catégories
+      responses:
+        '200':
+          description: Catégories actives
+  /variants/{variantId}:
+    get:
+      tags: [Catalog]
+      summary: Détail public d'une variante produit
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Détail produit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductItem'
+        '404': { description: Produit introuvable ou inactif }
+  /product-images/{productId}:
+    get:
+      tags: [Catalog]
+      summary: Image binaire d'un produit approuvé et actif
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Flux image }
+        '404': { description: Image indisponible }
+  /variants/{variantId}/reviews:
+    get:
+      tags: [Reviews]
+      summary: Avis vérifiés publics pour un produit
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Avis paginés et moyennes produit/boutique }
+
+  /addresses:
+    get:
+      tags: [Addresses]
+      security: [{ bearerAuth: [] }]
+      summary: Adresses de livraison de l'acheteur
+      responses:
+        '200': { description: Liste des adresses }
+    post:
+      tags: [Addresses]
+      security: [{ bearerAuth: [] }]
+      summary: Créer une adresse de livraison
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '201': { description: Adresse créée }
+  /addresses/{id}:
+    patch:
+      tags: [Addresses]
+      security: [{ bearerAuth: [] }]
+      summary: Mettre à jour une adresse personnelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '200': { description: Mise à jour effectuée }
+        '404': { description: Introuvable }
+    delete:
+      tags: [Addresses]
+      security: [{ bearerAuth: [] }]
+      summary: Supprimer une adresse personnelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Supprimée }
+
+  /checkout/preview:
+    post:
+      tags: [Checkout & Payments]
+      summary: Recalcul serveur des prix, frais de port par vendeur et disponibilité Sandbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items: { $ref: '#/components/schemas/CheckoutItemInput' }
+      responses:
+        '200': { description: Récapitulatif vérifié côté serveur }
+        '422': { description: Rupture de stock ou article indisponible }
+  /checkout:
+    post:
+      tags: [Checkout & Payments]
+      security: [{ bearerAuth: [] }]
+      summary: Créer une commande multi-vendeurs (stock réservé 15 min, adresse chiffrée, idempotence)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items: { $ref: '#/components/schemas/CheckoutItemInput' }
+                address_id: { type: integer, nullable: true }
+                payment_method: { type: string, enum: [sandbox_card, cod] }
+                idempotency_key: { type: string, nullable: true }
+      responses:
+        '201': { description: Commande et réservations créées }
+        '200': { description: Rejeu idempotent (aucun doublon créé) }
+        '422': { description: Stock insuffisant }
+        '503': { description: Paiement réel requis en production }
+  /payments/sandbox/{orderId}/confirm:
+    post:
+      tags: [Checkout & Payments]
+      security: [{ bearerAuth: [] }]
+      summary: Confirmer ou rejeter le challenge 3-D Secure Sandbox CMI/Payzone
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [authorized, failed] }
+      responses:
+        '200': { description: Paiement capturé en séquestre ou échec traité }
+        '503': { description: Sandbox désactivé }
+
+  /orders:
+    get:
+      tags: [Orders & After-Sales]
+      security: [{ bearerAuth: [] }]
+      summary: Historique des commandes acheteur avec sous-commandes, retours et litiges
+      responses:
+        '200': { description: Commandes de l'acheteur }
+  /sub-orders/{id}/cancel:
+    post:
+      tags: [Orders & After-Sales]
+      security: [{ bearerAuth: [] }]
+      summary: Annuler une sous-commande avant expédition
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Sous-commande annulée et stock/séquestre ajusté }
+  /lines/{lineId}/returns:
+    post:
+      tags: [Orders & After-Sales]
+      security: [{ bearerAuth: [] }]
+      summary: Demander un retour partiel ou total sur une ligne livrée
+      parameters:
+        - name: lineId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity, reason]
+              properties:
+                quantity: { type: integer, minimum: 1 }
+                reason: { type: string }
+                sender_address: { type: string, nullable: true }
+      responses:
+        '201': { description: Demande de retour créée }
+  /returns/{id}/accept:
+    post:
+      tags: [Orders & After-Sales]
+      security: [{ bearerAuth: [] }]
+      summary: Accepter un retour côté vendeur et générer le code suivi retour
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Retour accepté }
+  /returns/{id}/receive:
+    post:
+      tags: [Orders & After-Sales]
+      security: [{ bearerAuth: [] }]
+      summary: Réceptionner le colis retour et déclencher le remboursement partiel/total
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Remboursement exécuté et écrit au grand livre }
+  /returns/{id}/label:
+    get:
+      tags: [Orders & After-Sales]
+      security: [{ bearerAuth: [] }]
+      summary: Télécharger l'étiquette retour HTML imprimable (accès privé)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Document HTML sécurisé }
+
+  /sub-orders/{subId}/disputes:
+    post:
+      tags: [Disputes]
+      security: [{ bearerAuth: [] }]
+      summary: Ouvrir un litige (gèle le séquestre de cette sous-commande uniquement)
+      parameters:
+        - name: subId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '201': { description: Litige ouvert }
+  /disputes/{id}/messages:
+    get:
+      tags: [Disputes]
+      security: [{ bearerAuth: [] }]
+      summary: Lire le fil d'échanges d'un litige
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Liste des messages }
+    post:
+      tags: [Disputes]
+      security: [{ bearerAuth: [] }]
+      summary: Poster un message ou une pièce jointe privée (PDF/image)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                body: { type: string }
+                attachment: { type: string, format: binary }
+      responses:
+        '201': { description: Message enregistré }
+  /disputes/{id}/messages/{messageId}/attachment:
+    get:
+      tags: [Disputes]
+      security: [{ bearerAuth: [] }]
+      summary: Télécharger une pièce jointe de litige (participants et modérateurs uniquement)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: messageId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Fichier binaire privé }
+
+  /lines/{lineId}/reviews:
+    post:
+      tags: [Reviews]
+      security: [{ bearerAuth: [] }]
+      summary: Publier un avis vérifié après livraison (1 par produit et commande)
+      parameters:
+        - name: lineId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating, body]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                body: { type: string, minLength: 3 }
+      responses:
+        '201': { description: Avis publié }
+  /reviews/{id}/reply:
+    post:
+      tags: [Reviews]
+      security: [{ bearerAuth: [] }]
+      summary: Réponse du vendeur à un avis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reply]
+              properties:
+                reply: { type: string }
+      responses:
+        '200': { description: Réponse enregistrée }
+  /reviews/{id}/report:
+    post:
+      tags: [Reviews]
+      security: [{ bearerAuth: [] }]
+      summary: Signaler un avis abusif
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '201': { description: Signalement enregistré }
+
+  /seller/application:
+    get:
+      tags: [Seller Onboarding]
+      security: [{ bearerAuth: [] }]
+      summary: État du dossier vendeur, pièces KYC et historique des décisions
+      responses:
+        '200': { description: Dossier vendeur courant }
+  /seller/apply:
+    post:
+      tags: [Seller Onboarding]
+      security: [{ bearerAuth: [] }]
+      summary: Demande vendeur simple (compatibilité API)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop_name]
+              properties:
+                shop_name: { type: string }
+      responses:
+        '201': { description: Demande créée }
+  /seller/onboarding/draft:
+    post:
+      tags: [Seller Onboarding]
+      security: [{ bearerAuth: [] }]
+      summary: Enregistrer les étapes Identité, Société et RIB chiffré (Module A1)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop_name]
+              properties:
+                shop_name: { type: string }
+                identity_full_name: { type: string }
+                identity_cin_number: { type: string }
+                identity_phone: { type: string }
+                business_type: { type: string, enum: [auto_entrepreneur, sarl, sa, individual, cooperative] }
+                company_name: { type: string }
+                ice_number: { type: string, pattern: '^\d{15}$' }
+                rc_number: { type: string }
+                city: { type: string }
+                business_address: { type: string }
+                bank_name: { type: string }
+                bank_account_holder: { type: string }
+                rib: { type: string, description: '24 chiffres (chiffré AES-256 côté serveur)' }
+      responses:
+        '200': { description: Brouillon sauvegardé }
+  /seller/onboarding/documents:
+    post:
+      tags: [Seller Onboarding]
+      security: [{ bearerAuth: [] }]
+      summary: Téléverser un justificatif KYC privé (CIN, RIB, RC)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document_type, file]
+              properties:
+                document_type: { type: string, enum: [identity_card, business_registration, rib_certificate, other] }
+                file: { type: string, format: binary }
+      responses:
+        '201': { description: Pièce KYC enregistrée }
+  /seller/onboarding/submit:
+    post:
+      tags: [Seller Onboarding]
+      security: [{ bearerAuth: [] }]
+      summary: Signer électroniquement les conditions et soumettre le dossier KYC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop_name, identity_full_name, identity_phone, business_type, city, business_address, bank_name, bank_account_holder, terms_accepted, terms_signed_name]
+              properties:
+                shop_name: { type: string }
+                terms_accepted: { type: boolean }
+                terms_signed_name: { type: string }
+      responses:
+        '200': { description: Dossier soumis en file modérateur }
+  /seller/kyc-documents/{docId}:
+    get:
+      tags: [Seller Onboarding]
+      security: [{ bearerAuth: [] }]
+      summary: Téléchargement privé d'un justificatif KYC (propriétaire ou modérateur)
+      parameters:
+        - name: docId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Document KYC privé }
+
+  /seller/profile:
+    get:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Profil boutique vendeur
+      responses:
+        '200': { description: Nom boutique et adresse retour }
+    patch:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Mettre à jour l'adresse retour vendeur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [return_address]
+              properties:
+                return_address: { type: string }
+      responses:
+        '200': { description: Profil mis à jour }
+  /seller/products:
+    get:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Catalogue du vendeur connecté
+      responses:
+        '200': { description: Liste des variantes }
+    post:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Créer un produit et sa première variante
+      responses:
+        '201': { description: Variante créée }
+  /seller/products/{productId}/image:
+    post:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Téléverser la photo du produit
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Photo enregistrée }
+  /seller/products/{productId}/variants:
+    post:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Ajouter une variante SKU à un produit
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '201': { description: Variante ajoutée }
+  /seller/variants/{id}:
+    patch:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Mettre à jour prix et stock physique d'une variante
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Variante mise à jour }
+  /seller/orders:
+    get:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Sous-commandes affectées au vendeur
+      responses:
+        '200': { description: Liste des sous-commandes }
+  /seller/orders/{id}/advance:
+    post:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Faire avancer la préparation (accepted / preparing)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [accepted, preparing] }
+      responses:
+        '200': { description: Statut mis à jour }
+  /seller/reviews:
+    get:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Avis clients reçus par le vendeur
+      responses:
+        '200': { description: Liste paginée }
+  /seller/collaborators:
+    get:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Lister les collaborateurs de la boutique (Module A4, propriétaire uniquement)
+      responses:
+        '200': { description: Liste des collaborateurs }
+    post:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Ajouter un collaborateur avec permission granulaire (catalog ou orders)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, permission]
+              properties:
+                email: { type: string, format: email }
+                permission: { type: string, enum: [catalog, orders] }
+      responses:
+        '201': { description: Collaborateur ajouté }
+  /seller/collaborators/{id}:
+    delete:
+      tags: [Seller Operations]
+      security: [{ bearerAuth: [] }]
+      summary: Retirer un collaborateur de la boutique
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Collaborateur retiré }
+
+  /admin/dashboard:
+    get:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Tableau de bord opérateur (file KYC, litiges, équilibre grand livre, séquestre)
+      responses:
+        '200': { description: Synthèse opérateur }
+  /admin/sellers/{id}/decision:
+    post:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Décision motivée du modérateur sur un dossier vendeur (Module A2)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected, changes_requested] }
+                reason: { type: string, nullable: true }
+      responses:
+        '200': { description: Décision enregistrée dans l'historique }
+  /admin/disputes/{id}/resolve:
+    post:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Arbitrer un litige (remboursement acheteur ou libération vendeur)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [refund_buyer, release_seller] }
+      responses:
+        '200': { description: Litige arbitré }
+  /admin/review-reports:
+    get:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Signalements d'avis en attente
+      responses:
+        '200': { description: Signalements ouverts }
+  /admin/review-reports/{id}/resolve:
+    post:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Modérer un avis signalé (hide / dismiss)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Signalement traité }
+  /admin/escrow/release:
+    post:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Libérer les fonds en séquestre éligibles (J+7 sans litige ni retour ouvert)
+      responses:
+        '200': { description: Nombre de sous-commandes libérées }
+  /admin/sandbox/release-escrow:
+    post:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Libération immédiate Sandbox du séquestre J+7 (hors production)
+      responses:
+        '200': { description: Nombre de sous-commandes libérées }
+  /admin/ledger/export:
+    get:
+      tags: [Admin & Moderation]
+      security: [{ bearerAuth: [] }]
+      summary: Exporter le grand livre en partie double au format CSV (Module D7, finance ou admin)
+      responses:
+        '200':
+          description: Fichier CSV UTF-8 du grand livre
+          content:
+            text/csv:
+              schema:
+                type: string
+        '403': { description: Accès réservé au rôle finance ou admin }
+
+  /webhooks/payment:
+    post:
+      tags: [Webhooks & Sandbox]
+      security: [{ webhookSignature: [] }]
+      summary: Webhook paiement signé HMAC-SHA256 et idempotent
+      responses:
+        '200': { description: Événement traité ou dupliqué ignoré }
+        '401': { description: Signature invalide }
+  /webhooks/carrier:
+    post:
+      tags: [Webhooks & Sandbox]
+      security: [{ webhookSignature: [] }]
+      summary: Webhook transporteur signé HMAC-SHA256 et idempotent
+      responses:
+        '200': { description: Événement traité ou dupliqué ignoré }
+        '401': { description: Signature invalide }
+  /simulator/payments/{orderId}:
+    post:
+      tags: [Webhooks & Sandbox]
+      security: [{ bearerAuth: [] }]
+      summary: Mettre en file un webhook paiement simulé (hors production)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '202': { description: Webhook mis en file }
+  /simulator/carrier/{subOrderId}:
+    post:
+      tags: [Webhooks & Sandbox]
+      security: [{ bearerAuth: [] }]
+      summary: Mettre en file un événement transporteur simulé (hors production)
+      parameters:
+        - name: subOrderId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '202': { description: Webhook mis en file }
+  /sandbox/carrier/{subOrderId}:
+    post:
+      tags: [Webhooks & Sandbox]
+      security: [{ bearerAuth: [] }]
+      summary: Transition transporteur Sandbox synchrone (shipped / delivered)
+      parameters:
+        - name: subOrderId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [shipped, delivered] }
+      responses:
+        '200': { description: Transition appliquée }

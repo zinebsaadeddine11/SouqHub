@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-31",
+  "environment": "Local Windows PHP 8.5 built-in server, Docker MySQL 8 and Meilisearch 1.12; synthetic isolated data",
+  "completed_sales": {
+    "requests": 1000,
+    "successful_orders": 100,
+    "out_of_stock": 900,
+    "completed": 100,
+    "stock_physical": 0,
+    "stock_reserved": 0,
+    "ledger_debits_centimes": 6200000,
+    "ledger_credits_centimes": 6200000
+  },
+  "search": {
+    "products": 400000,
+    "warmup_requests": 20,
+    "measured_requests": 100,
+    "target_p95_ms": 300,
+    "previous_api_p95_ms": 538.69,
+    "api_p95_ms_no_opcache": 309.51,
+    "api_p95_ms_opcache": 168.6,
+    "api_p95_ms_opcache_routes_cached_debug_off": 181.31,
+    "direct_meilisearch_p95_ms": 48.35,
+    "direct_meilisearch_samples": 35,
+    "passes_target": true
+  }
+}
