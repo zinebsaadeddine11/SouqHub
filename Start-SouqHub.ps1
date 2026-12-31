@@ -2,6 +2,7 @@ $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
 $backend = Join-Path $project 'backend'
 $php = Join-Path $project '.tools\php85\php.exe'
+if (-not (Test-Path -LiteralPath $php)) { $php = (Get-Command php.exe -ErrorAction Stop).Source }
 $statePath = Join-Path $project '.souqhub-processes.json'
 if (-not (Test-Path -LiteralPath (Join-Path $backend '.env'))) { throw 'Run Setup-SouqHub.ps1 first.' }
 if (Test-Path -LiteralPath $statePath) { throw 'A startup record already exists. Run Stop-SouqHub.ps1 first.' }
