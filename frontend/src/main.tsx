@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Heart, Menu, Pause, Play, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import './style.css';
 import { ApiError, imageSource, post, request, token, type User } from './api';
 import { Workspace } from './Workspace';
@@ -41,6 +41,9 @@ function App() {
   const [announcement, setAnnouncement] = useState('');
   const bagRef = useRef<HTMLButtonElement>(null);
   const profileRef = useRef<HTMLButtonElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const carouselIndex = useRef(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
   const [category, setCategory] = useState('All finds');
   const [sort, setSort] = useState('relevance');
   const [query, setQuery] = useState('');
@@ -275,6 +278,40 @@ function App() {
   const isBuyer = user?.role === 'buyer';
   const canShop = !signedIn || isBuyer;
   const shown = products;
+
+  const moveCarousel = useCallback((direction: number) => {
+    const rail = carouselRef.current;
+    const cards = rail?.querySelectorAll<HTMLElement>('.product');
+    if (!rail || !cards?.length) return;
+    const cardWidth = cards[0].getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+    const visible = Math.max(1, Math.floor((rail.clientWidth + gap) / (cardWidth + gap)));
+    const last = Math.max(0, cards.length - visible);
+    if (!last) return;
+    carouselIndex.current = direction > 0
+      ? (carouselIndex.current >= last ? 0 : carouselIndex.current + 1)
+      : (carouselIndex.current <= 0 ? last : carouselIndex.current - 1);
+    const card = cards[carouselIndex.current].getBoundingClientRect();
+    const bounds = rail.getBoundingClientRect();
+    const delta = lang === 'ar' ? card.right - bounds.right : card.left - bounds.left;
+    rail.scrollBy({ left: delta, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [lang]);
+
+  useEffect(() => {
+    carouselIndex.current = 0;
+    carouselRef.current?.scrollTo({ left: 0, behavior: 'auto' });
+  }, [products, lang]);
+
+  useEffect(() => {
+    if (page !== '/' || carouselPaused || products.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      const rail = carouselRef.current;
+      if (document.hidden || !rail || rail.matches(':hover') || rail.contains(document.activeElement)) return;
+      const bounds = rail.getBoundingClientRect();
+      if (bounds.bottom > 0 && bounds.top < window.innerHeight) moveCarousel(1);
+    }, 4800);
+    return () => window.clearInterval(timer);
+  }, [carouselPaused, moveCarousel, page, products.length]);
 
   return (
     <>
@@ -542,7 +579,7 @@ function App() {
               </div>
             </div>
             <div className="hero-image">
-              <img src="/images/moroccan-editorial.png" alt={t('hero.image_alt')} />
+              <img src="/images/souq-editorial.png" alt={t('hero.image_alt')} />
               <div className="image-label">
                 <span>{t('hero.image_label')}</span>
               </div>
@@ -560,9 +597,16 @@ function App() {
                 </h2>
                 <p>{t('collection.lead')}</p>
               </div>
-              <button className="underlined" onClick={() => setCategory('All finds')}>
-                {t('nav.all')} <ArrowUpRight size={17} />
-              </button>
+              <div className="collection-controls">
+                <button className="underlined" onClick={() => setCategory('All finds')}>
+                  {t('nav.all')} <ArrowUpRight size={17} />
+                </button>
+                {shown.length > 1 && <div className="carousel-controls" aria-label={t('carousel.label')}>
+                  <button type="button" onClick={() => moveCarousel(-1)} aria-label={t('carousel.previous')}><ArrowLeft size={16} /></button>
+                  <button type="button" onClick={() => setCarouselPaused(!carouselPaused)} aria-label={t(carouselPaused ? 'carousel.play' : 'carousel.pause')} aria-pressed={carouselPaused}>{carouselPaused ? <Play size={14} /> : <Pause size={14} />}</button>
+                  <button type="button" onClick={() => moveCarousel(1)} aria-label={t('carousel.next')}><ArrowRight size={16} /></button>
+                </div>}
+              </div>
             </div>
 
             <div className="filters" aria-label={t('nav.all')}>
@@ -584,7 +628,7 @@ function App() {
               </div>
             </div>
 
-            <div className="products">
+            <div className="products" ref={carouselRef} role="region" aria-label={t('carousel.label')} tabIndex={0}>
               {shown.map((p) => (
                 <article className="product" key={p.id}>
                   <div className="product-image">

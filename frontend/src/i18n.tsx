@@ -66,6 +66,11 @@ const dictionary: Record<string, { fr: string; ar: string }> = {
   'collection.page': { fr: 'Page', ar: 'صفحة' },
   'collection.of': { fr: 'sur', ar: 'من' },
   'collection.added_announcement': { fr: 'ajouté au panier', ar: 'أضيف إلى السلة' },
+  'carousel.label': { fr: 'Carrousel de produits', ar: 'معرض المنتجات المتحرك' },
+  'carousel.previous': { fr: 'Produits précédents', ar: 'المنتجات السابقة' },
+  'carousel.next': { fr: 'Produits suivants', ar: 'المنتجات التالية' },
+  'carousel.pause': { fr: 'Mettre le défilement en pause', ar: 'إيقاف التمرير مؤقتاً' },
+  'carousel.play': { fr: 'Reprendre le défilement', ar: 'استئناف التمرير' },
 
   // Story & Closing & Footer
   'story.note_1': { fr: 'DE BELLES PIÈCES', ar: 'قطع جميلة' },
