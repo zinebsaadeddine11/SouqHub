@@ -690,7 +690,7 @@ function App() {
 
           <section className="story section" id="story">
             <div className="story-image">
-              <img src="/images/story.jpg" alt={t('hero.image_alt')} />
+              <img src="/images/heritage-story.png" alt={t('story.image_alt')} />
               <div className="story-note">
                 {t('story.note_1')}
                 <br />
@@ -715,11 +715,14 @@ function App() {
           </section>
 
           <section className="closing">
-            <h2>
-              {t('closing.title_1')}
-              <br />
-              <em>{t('closing.title_2')}</em>
-            </h2>
+            <div>
+              <span className="closing-kicker">{t('closing.eyebrow')}</span>
+              <h2>
+                {t('closing.title_1')}
+                <br />
+                <em>{t('closing.title_2')}</em>
+              </h2>
+            </div>
             <button onClick={shop}>
               {t('closing.cta')} <ArrowUpRight size={18} />
             </button>
@@ -830,30 +833,44 @@ function App() {
         {announcement}
       </div>
 
-      <footer>
-        <div>
-          <button className="brand" onClick={() => go('/')}>
-            souq<span>hub</span>
-          </button>
-          <p>{t('footer.tagline')}</p>
-        </div>
-        <div>
-          <strong>{t('footer.explore')}</strong>
-          <button onClick={shop}>{t('nav.all')}</button>
-          {!isOperator && !isCollaborator && (
-            <button onClick={() => go(isSeller ? '/seller' : '/devenir-vendeur')}>
-              {isSeller ? t('profile.seller_space') : t('profile.become_seller')}
+      <footer className="site-footer">
+        <div className="footer-layout">
+          <div className="footer-intro">
+            <span className="footer-label">{t('footer.overline')}</span>
+            <p>{t('footer.about_text')}</p>
+            <button className="footer-back-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              {t('footer.back_top')} <ArrowUpRight size={15} />
             </button>
-          )}
-          {isCollaborator && <button onClick={() => go('/seller')}>{t('profile.seller_space')}</button>}
-          {isOperator && <button onClick={() => go('/admin')}>{t('profile.backoffice')}</button>}
+          </div>
+          <div className="footer-column">
+            <strong>{t('footer.explore')}</strong>
+            {categories.map((c) => (
+              <button key={c} onClick={() => { setCategory(c); shop(); }}>{t(categoryKeys[c])}</button>
+            ))}
+          </div>
+          <div className="footer-column">
+            <strong>{t('footer.community')}</strong>
+            {!isOperator && !isCollaborator && (
+              <button onClick={() => go(isSeller ? '/seller' : '/devenir-vendeur')}>
+                {isSeller ? t('profile.seller_space') : t('profile.become_seller')}
+              </button>
+            )}
+            {isCollaborator && <button onClick={() => go('/seller')}>{t('profile.seller_space')}</button>}
+            {isOperator && <button onClick={() => go('/admin')}>{t('profile.backoffice')}</button>}
+            <button onClick={() => {
+              if (signedIn) { window.scrollTo({ top: 0, behavior: 'smooth' }); setProfileOpen(true); }
+              else go('/login');
+            }}>{t('nav.account')}</button>
+            <button onClick={() => go('/orders')}>{t('profile.orders')}</button>
+          </div>
         </div>
-        <div>
-          <strong>{t('footer.about')}</strong>
-          <p>{t('footer.about_text')}</p>
+        <div className="footer-signature">
+          <button className="brand" onClick={() => go('/')} aria-label="SouqHub">souq<span>hub</span>.</button>
+          <span>{t('footer.signature')}</span>
         </div>
         <div className="footer-bottom">
-          {t('footer.rights')} <span>{t('footer.crafted')}</span>
+          <span>{t('footer.rights').replace('2026', String(new Date().getFullYear()))}</span>
+          <span>{t('footer.crafted')}</span>
         </div>
       </footer>
 
