@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Heart, Menu, Pause, Play, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import './style.css';
 import './heritage.css';
+import './refinement.css';
 import { ApiError, imageSource, post, request, token, type User } from './api';
 import { Workspace } from './Workspace';
 import { GoogleSignIn } from './GoogleSignIn';
