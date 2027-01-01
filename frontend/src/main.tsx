@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Heart, Menu, Pause, Play, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import './style.css';
+import './heritage.css';
 import { ApiError, imageSource, post, request, token, type User } from './api';
 import { Workspace } from './Workspace';
 import { GoogleSignIn } from './GoogleSignIn';
@@ -570,19 +571,16 @@ function App() {
                   {t('hero.story_cta')} <ArrowDown size={15} />
                 </button>
               </div>
-              <div className="hero-bottom">
-                <p>
-                  {t('hero.bottom_1')}
-                  <br />
-                  <strong>{t('hero.bottom_2')}</strong>
-                </p>
+              <div className="hero-categories" aria-label={t('nav.all')}>
+                {categories.map((c) => (
+                  <button key={c} onClick={() => { setCategory(c); shop(); }}>{t(categoryKeys[c])}</button>
+                ))}
               </div>
             </div>
-            <div className="hero-image">
-              <img src="/images/souq-editorial.png" alt={t('hero.image_alt')} />
-              <div className="image-label">
-                <span>{t('hero.image_label')}</span>
-              </div>
+            <div className="hero-objects" aria-hidden="true">
+              <img className="hero-object hero-object-vase" src="/images/heritage-vase.png" alt="" />
+              <img className="hero-object hero-object-textile" src="/images/heritage-textile.png" alt="" />
+              <img className="hero-object hero-object-bottle" src="/images/heritage-bottle.png" alt="" />
             </div>
           </section>
 

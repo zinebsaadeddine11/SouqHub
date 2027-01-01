@@ -30,11 +30,11 @@ const dictionary: Record<string, { fr: string; ar: string }> = {
   'search.suggestions': { fr: 'SUGGESTIONS', ar: 'اقتراحات' },
 
   // Hero & Landing
-  'hero.eyebrow': { fr: 'UNE NOUVELLE FAÇON DE DÉCOUVRIR', ar: 'طريقة جديدة للاكتشاف' },
-  'hero.edition': { fr: 'MAROC — ÉDITION 01', ar: 'المغرب — الإصدار 01' },
-  'hero.title_1': { fr: 'LA NOUVELLE', ar: 'التشكيلة' },
-  'hero.title_2': { fr: 'SÉLECTION.', ar: 'الجديدة.' },
-  'hero.lead': { fr: 'Des pièces choisies au Maroc, pour tous les jours et pour longtemps.', ar: 'قطع مختارة بعناية من المغرب، للاستعمال اليومي ولمدى طويل.' },
+  'hero.eyebrow': { fr: 'SOUQHUB — ATELIERS & SAVOIR-FAIRE', ar: 'سوق هب — ورشات ومهارات' },
+  'hero.edition': { fr: 'UNE SÉLECTION DU MAROC', ar: 'مختارات من المغرب' },
+  'hero.title_1': { fr: 'L’ARTISANAT', ar: 'الحرف المغربية' },
+  'hero.title_2': { fr: 'EN HÉRITAGE.', ar: 'إرث يتجدد.' },
+  'hero.lead': { fr: 'Des pièces choisies auprès de créateurs et ateliers du Maroc, à découvrir et à garder.', ar: 'قطع مختارة من مبدعين وورشات المغرب، لاكتشافها والاحتفاظ بها.' },
   'hero.cta': { fr: 'Explorer la collection', ar: 'استكشف التشكيلة' },
   'hero.story_cta': { fr: 'Notre histoire', ar: 'قصتنا' },
   'hero.bottom_1': { fr: 'Imaginé par des créateurs indépendants.', ar: 'إبداع حرفيين ومصممين مستقلين.' },

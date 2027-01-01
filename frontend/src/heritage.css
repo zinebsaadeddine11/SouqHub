@@ -1,0 +1,56 @@
+/* A quieter, craft-led storefront. */
+:root { --heritage-paper: #f7f4eb; --heritage-ink: #211e1a; }
+body, .collection { background: var(--heritage-paper); color: var(--heritage-ink); }
+.announcement { background: #ebe7dc; color: #5f5a50; }
+.announcement .marquee-group, .announcement .marquee-group span { color: #5f5a50; }
+header { background: var(--heritage-paper); border-color: #ded9cd; }
+header .brand, footer .brand { font-family: 'Bodoni Moda', Georgia, serif; font-weight: 500; letter-spacing: -.06em; }
+header .brand { font-size: 27px; }
+header .brand span, footer .brand span { color: inherit; }
+.hero { min-height: min(760px, calc(100svh - 107px)); background: var(--heritage-paper); }
+.hero-copy { min-height: inherit; padding: 66px 24px 62px; justify-content: center; }
+.hero-copy .eyebrow { color: #706a60; font-weight: 500; letter-spacing: .12em; }
+.hero-no { display: none; }
+.hero-copy h1 { max-width: 800px; margin: 46px 0 22px; font-family: 'Bodoni Moda', Georgia, serif; font-weight: 400; font-size: clamp(64px, 7.1vw, 112px); line-height: .92; letter-spacing: -.075em; }
+.hero-copy h1 em { font-weight: inherit; }
+.hero-copy > p { max-width: 410px; font-size: 12px; line-height: 1.7; color: #555047; }
+.hero-buttons { margin-top: 26px; }
+.hero-buttons .primary { background: var(--heritage-ink); min-height: 43px; }
+.hero-buttons .text-link { border-color: #aaa397; }
+.hero-categories { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0; max-width: 100%; margin-top: 38px; padding: 3px 10px; border-radius: 99px; background: var(--heritage-ink); }
+.hero-categories button { position: relative; padding: 7px 11px; color: #f8f5ee; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+.hero-categories button + button::before { content: '·'; position: absolute; inset-inline-start: -2px; color: #c9c1b3; }
+.hero-categories button:hover, .hero-categories button:focus-visible { color: #dfb39d; }
+.hero-objects { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.hero-object { position: absolute; display: block; width: clamp(160px, 19vw, 260px); height: auto; object-fit: contain; filter: drop-shadow(0 13px 11px #5a42331a); animation: craft-float 7s ease-in-out infinite alternate; }
+.hero-object-vase { left: 4%; top: 8%; --turn: -8deg; }
+.hero-object-textile { right: 4%; top: 8%; --turn: 8deg; animation-delay: -2s; }
+.hero-object-bottle { left: 6%; bottom: 7%; --turn: -5deg; animation-delay: -4s; }
+@keyframes craft-float { from { transform: translateY(0) rotate(var(--turn)); } to { transform: translateY(-12px) rotate(calc(var(--turn) + 3deg)); } }
+.ticker { background: #ece8dd; }.ticker .marquee-group { color: #686259; }
+.section-top h2, .story h2, .closing h2 { font-family: 'Bodoni Moda', Georgia, serif; font-weight: 400; letter-spacing: -.055em; }
+.section-top h2 { font-size: clamp(39px, 5vw, 70px); }
+.product-image { border-radius: 7px; background: #eeeae0; }
+.story { background: #eae5d9; }.closing { background: #34483a; }
+footer { background: var(--heritage-paper); }
+[dir=rtl] .hero-copy h1, [dir=rtl] .section-top h2, [dir=rtl] .story h2, [dir=rtl] .closing h2 { font-family: 'Cairo', sans-serif; letter-spacing: -.04em; line-height: 1.15; }
+@media (max-width: 800px) {
+  .hero { min-height: 690px; }
+  .hero-copy { min-height: 690px; padding: 65px 20px 38px; justify-content: flex-start; }
+  .hero-copy h1 { margin: 28px 0 18px; font-size: clamp(46px, 10vw, 72px); }
+  .hero-copy > p { max-width: 310px; }
+  .hero-buttons { margin-top: 240px; flex-direction: row; }
+  .hero-categories { margin-top: 26px; }
+  .hero-object { width: clamp(105px, 24vw, 145px); }
+  .hero-object-vase { left: -1%; top: 42%; }
+  .hero-object-textile { right: -1%; top: 43%; }
+  .hero-object-bottle { left: 36%; bottom: auto; top: 43%; }
+}
+@media (max-width: 480px) {
+  .hero { min-height: 680px; }.hero-copy { min-height: 680px; }
+  .hero-copy h1 { font-size: clamp(40px, 10.6vw, 51px); }
+  .hero-buttons { margin-top: 220px; gap: 14px; }
+  .hero-categories { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 34px); justify-content: flex-start; }
+  .hero-categories button { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-object { animation: none; } }
