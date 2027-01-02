@@ -30,7 +30,8 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/auth/google', [AuthController::class, 'google'])->middleware('throttle:10,1');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('/auth/verification/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:5,1');
+    Route::post('/auth/verification/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:5,1,email-resend:');
+    Route::post('/auth/verification/code', [AuthController::class, 'verifyCode'])->middleware('throttle:10,1,email-code:');
     Route::get('/auth/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])->middleware(['signed', 'throttle:10,1'])->name('verification.verify');
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');

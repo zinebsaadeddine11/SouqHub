@@ -71,9 +71,10 @@ class AccountAndAfterSalesTest extends TestCase
             $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'strong-password'])->assertForbidden();
             $transport = Mail::mailer()->getSymfonyTransport();
             $body = $transport->messages()->last()->getOriginalMessage()->getTextBody();
-            preg_match('~https?://[^\s]+~', $body, $matches);
+            preg_match('/\b[0-9]{6}\b/', $body, $matches);
             $this->assertNotEmpty($matches[0] ?? null);
-            $this->get($matches[0])->assertRedirect();
+            $this->postJson('/api/v1/auth/verification/code', ['email' => 'buyer@example.test', 'code' => $matches[0]])->assertOk();
+            $this->postJson('/api/v1/auth/verification/code', ['email' => 'buyer@example.test', 'code' => $matches[0]])->assertUnprocessable();
             $token = $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'strong-password'])->assertOk()->json('token');
             $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('role', 'buyer');
             $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'wrong-password'])->assertUnprocessable();
@@ -101,13 +102,14 @@ class AccountAndAfterSalesTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'new-password'])->assertOk();
     }
 
-    public function test_verification_and_password_reset_links_expire(): void
+    public function test_verification_code_and_password_reset_link_expire(): void
     {
         $this->postJson('/api/v1/auth/register', ['name' => 'Buyer', 'email' => 'expiry@example.test', 'password' => 'strong-password'])->assertCreated();
         $body = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
-        preg_match('~https?://[^\s]+~', $body, $matches);
-        $this->travel(61)->minutes();
-        $this->get($matches[0])->assertForbidden();
+        preg_match('/\b[0-9]{6}\b/', $body, $matches);
+        $this->assertNotEmpty($matches[0] ?? null);
+        $this->travel(11)->minutes();
+        $this->postJson('/api/v1/auth/verification/code', ['email' => 'expiry@example.test', 'code' => $matches[0]])->assertUnprocessable();
         $user = User::where('email', 'expiry@example.test')->firstOrFail();
         $this->assertNull($user->email_verified_at);
         $user->forceFill(['email_verified_at' => now()])->save();
@@ -117,6 +119,39 @@ class AccountAndAfterSalesTest extends TestCase
         parse_str((string) parse_url($reset[0], PHP_URL_QUERY), $query);
         $this->travel(61)->minutes();
         $this->postJson('/api/v1/auth/reset-password', ['email' => $user->email, 'token' => $query['token'], 'password' => 'new-password', 'password_confirmation' => 'new-password'])->assertUnprocessable();
+    }
+
+    public function test_verification_code_limits_attempts_even_after_resend(): void
+    {
+        $this->postJson('/api/v1/auth/register', ['name' => 'Buyer', 'email' => 'attempts@example.test', 'password' => 'strong-password'])->assertCreated();
+        $body = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+        preg_match('/\b[0-9]{6}\b/', $body, $matches);
+        $code = $matches[0];
+        $wrong = $code === '000000' ? '111111' : '000000';
+        $user = User::where('email', 'attempts@example.test')->firstOrFail();
+        $record = DB::table('email_verification_codes')->where('user_id', $user->id)->first();
+        $this->assertNotSame($code, $record->code_hash);
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/auth/verification/code', ['email' => $user->email, 'code' => $wrong])->assertUnprocessable();
+        }
+        $this->postJson('/api/v1/auth/verification/resend', ['email' => $user->email])->assertOk();
+        $this->postJson('/api/v1/auth/verification/code', ['email' => $user->email, 'code' => $code])->assertUnprocessable();
+        $this->assertNull($user->fresh()->email_verified_at);
+        $this->travel(11)->minutes();
+        $this->postJson('/api/v1/auth/verification/resend', ['email' => $user->email])->assertOk();
+        $body = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+        preg_match('/\b[0-9]{6}\b/', $body, $newCode);
+        $this->postJson('/api/v1/auth/verification/code', ['email' => $user->email, 'code' => $newCode[0]])->assertOk();
+    }
+
+    public function test_existing_signed_verification_links_still_work(): void
+    {
+        $this->postJson('/api/v1/auth/register', ['name' => 'Buyer', 'email' => 'legacy-link@example.test', 'password' => 'strong-password'])->assertCreated();
+        $user = User::where('email', 'legacy-link@example.test')->firstOrFail();
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), ['id' => $user->id, 'hash' => sha1($user->email)]);
+        $this->get($url)->assertRedirect();
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertDatabaseMissing('email_verification_codes', ['user_id' => $user->id]);
     }
 
     public function test_google_and_unknown_accounts_do_not_receive_password_reset_links(): void

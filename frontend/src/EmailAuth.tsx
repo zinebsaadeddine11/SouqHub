@@ -14,6 +14,7 @@ export function EmailAuth({ register, go, onSuccess }: { register: boolean; go: 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [unverified, setUnverified] = useState(false);
+  const [code, setCode] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,15 +42,40 @@ export function EmailAuth({ register, go, onSuccess }: { register: boolean; go: 
     }
   }
 
+  async function verifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await post('/auth/verification/code', { email: email.trim(), code });
+      setUnverified(false);
+      setCode('');
+      setMessage(t('auth.verified'));
+      if (register) go('/login');
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 422 ? t('auth.invalid_code') : t('auth.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <div className="email-auth">
-    <form onSubmit={submit}>
+    {!unverified && <form onSubmit={submit}>
       {register && <label>{t('auth.name')}<input name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} /></label>}
       <label>{t('auth.email')}<input name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={255} dir="ltr" /></label>
       <label>{t('auth.password')}<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} maxLength={72} dir="ltr" /></label>
       {error && <p className="auth-error" role="alert">{error}</p>}
       {message && <p className="auth-message" role="status">{message}</p>}
       <button className="primary" type="submit" disabled={busy}>{busy ? t('auth.wait') : t(register ? 'auth.create' : 'auth.signin')}</button>
-    </form>
+    </form>}
+    {unverified && <form onSubmit={verifyCode}>
+      <p>{t('auth.code_instructions')} <strong dir="ltr">{email}</strong></p>
+      <label>{t('auth.code_label')}<input name="verification_code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required dir="ltr" /></label>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      {message && <p className="auth-message" role="status">{message}</p>}
+      <button className="primary" type="submit" disabled={busy}>{busy ? t('auth.wait') : t('auth.verify_code')}</button>
+      <button className="auth-action" type="button" onClick={() => { setUnverified(false); setError(''); setMessage(''); setCode(''); }}>{t('auth.change_email')}</button>
+    </form>}
     {unverified && <button className="auth-action" type="button" onClick={async () => {
       setBusy(true); setError('');
       try { const result = await post<{ delivery: string }>('/auth/verification/resend', { email: email.trim() }); setMessage(t(result.delivery === 'local_log' ? 'auth.mail_local' : 'auth.resend_sent')); }

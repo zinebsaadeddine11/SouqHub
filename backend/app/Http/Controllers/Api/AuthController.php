@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
@@ -99,8 +98,39 @@ class AuthController extends Controller
         if (! $user->email_verified_at) {
             $user->forceFill(['email_verified_at' => now()])->save();
         }
+        DB::table('email_verification_codes')->where('user_id', $user->id)->delete();
 
         return redirect()->away(rtrim(config('app.frontend_url'), '/').'/login?verified=1');
+    }
+
+    public function verifyCode(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => 'required|email|max:255', 'code' => ['required', 'string', 'regex:/^[0-9]{6}$/']]);
+        $email = strtolower(trim($data['email']));
+        $verified = DB::transaction(function () use ($email, $data): bool {
+            $user = User::where('email', $email)->where('password_login_enabled', true)->whereNull('google_sub')->whereNull('email_verified_at')->lockForUpdate()->first();
+            if (! $user) {
+                return false;
+            }
+            $record = DB::table('email_verification_codes')->where('user_id', $user->id)->lockForUpdate()->first();
+            if (! $record || $record->attempts >= 5 || now()->greaterThanOrEqualTo($record->expires_at)) {
+                return false;
+            }
+            if (! Hash::check($data['code'], $record->code_hash)) {
+                DB::table('email_verification_codes')->where('user_id', $user->id)->increment('attempts');
+                return false;
+            }
+            $user->forceFill(['email_verified_at' => now()])->save();
+            DB::table('email_verification_codes')->where('user_id', $user->id)->delete();
+
+            return true;
+        });
+
+        if (! $verified) {
+            throw ValidationException::withMessages(['code' => 'Code invalide ou expiré. Demandez un nouveau code et réessayez.']);
+        }
+
+        return response()->json(['message' => 'Email verified.']);
     }
 
     public function forgotPassword(Request $request): JsonResponse
@@ -138,8 +168,27 @@ class AuthController extends Controller
 
     private function sendVerification(User $user): void
     {
-        $url = URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), ['id' => $user->id, 'hash' => sha1($user->email)]);
-        Mail::raw("Pour confirmer votre adresse e-mail SouqHub, ouvrez ce lien valable 60 minutes :\n\n{$url}\n\nSi vous n'avez pas créé de compte, ignorez cet e-mail.", fn ($message) => $message->to($user->email)->subject('Confirmez votre adresse e-mail SouqHub'));
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $canSend = DB::transaction(function () use ($user, $code): bool {
+            User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $existing = DB::table('email_verification_codes')->where('user_id', $user->id)->lockForUpdate()->first();
+            $attempts = $existing && now()->lessThan($existing->expires_at) ? $existing->attempts : 0;
+            if ($attempts >= 5) {
+                return false;
+            }
+            DB::table('email_verification_codes')->updateOrInsert(['user_id' => $user->id], [
+                'code_hash' => Hash::make($code),
+                'attempts' => $attempts,
+                'expires_at' => $attempts > 0 ? $existing->expires_at : now()->addMinutes(10),
+                'updated_at' => now(),
+                'created_at' => $existing?->created_at ?? now(),
+            ]);
+            return true;
+        });
+        if (! $canSend) {
+            return;
+        }
+        Mail::raw("Votre code de confirmation SouqHub est : {$code}\n\nIl est valable jusqu'à 10 minutes. Ne partagez ce code avec personne.\n\nSi vous n'avez pas créé de compte, ignorez cet e-mail.", fn ($message) => $message->to($user->email)->subject('Votre code de confirmation SouqHub'));
     }
 
     private function mailDelivery(): string
