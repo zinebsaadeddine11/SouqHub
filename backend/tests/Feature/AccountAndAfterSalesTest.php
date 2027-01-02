@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Mail;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -51,11 +52,79 @@ class AccountAndAfterSalesTest extends TestCase
         $previous = $this->app['env'];
         $this->app['env'] = 'local';
         try {
-            $this->postJson('/api/v1/auth/login', ['email' => $buyer->email, 'password' => 'password'])->assertNotFound();
+            $this->postJson('/api/v1/auth/login', ['email' => $buyer->email, 'password' => 'password'])->assertUnprocessable();
             $this->actingAs($buyer)->getJson('/api/v1/auth/me')->assertUnauthorized();
         } finally {
             $this->app['env'] = $previous;
         }
+    }
+
+    public function test_password_accounts_can_register_sign_in_and_access_their_session(): void
+    {
+        $previous = $this->app['env'];
+        $this->app['env'] = 'local';
+
+        try {
+            $this->postJson('/api/v1/auth/register', [
+                'name' => 'Buyer', 'email' => 'BUYER@example.test', 'password' => 'strong-password',
+            ])->assertCreated()->assertJsonMissingPath('token');
+            $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'strong-password'])->assertForbidden();
+            $transport = Mail::mailer()->getSymfonyTransport();
+            $body = $transport->messages()->last()->getOriginalMessage()->getTextBody();
+            preg_match('~https?://[^\s]+~', $body, $matches);
+            $this->assertNotEmpty($matches[0] ?? null);
+            $this->get($matches[0])->assertRedirect();
+            $token = $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'strong-password'])->assertOk()->json('token');
+            $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('role', 'buyer');
+            $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'wrong-password'])->assertUnprocessable();
+            $this->postJson('/api/v1/auth/login', ['email' => 'BUYER@example.test', 'password' => 'strong-password'])->assertOk()->assertJsonStructure(['token']);
+            $this->postJson('/api/v1/auth/register', ['name' => 'Other', 'email' => 'buyer@example.test', 'password' => 'strong-password'])->assertUnprocessable();
+        } finally {
+            $this->app['env'] = $previous;
+        }
+    }
+
+    public function test_password_reset_uses_single_use_expiring_token_and_revokes_sessions(): void
+    {
+        $user = User::factory()->create(['email' => 'reset@example.test', 'password_login_enabled' => true, 'email_verified_at' => now()]);
+        $token = $user->createToken('marketplace')->plainTextToken;
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'reset@example.test'])->assertOk();
+        $body = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+        preg_match('~https?://[^\s]+~', $body, $matches);
+        $this->assertNotEmpty($matches[0] ?? null);
+        parse_str((string) parse_url($matches[0], PHP_URL_QUERY), $query);
+        $data = ['email' => $user->email, 'token' => $query['token'], 'password' => 'new-password', 'password_confirmation' => 'new-password'];
+        $this->postJson('/api/v1/auth/reset-password', array_merge($data, ['token' => 'invalid']))->assertUnprocessable();
+        $this->postJson('/api/v1/auth/reset-password', $data)->assertOk();
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/reset-password', $data)->assertUnprocessable();
+        $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'new-password'])->assertOk();
+    }
+
+    public function test_verification_and_password_reset_links_expire(): void
+    {
+        $this->postJson('/api/v1/auth/register', ['name' => 'Buyer', 'email' => 'expiry@example.test', 'password' => 'strong-password'])->assertCreated();
+        $body = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+        preg_match('~https?://[^\s]+~', $body, $matches);
+        $this->travel(61)->minutes();
+        $this->get($matches[0])->assertForbidden();
+        $user = User::where('email', 'expiry@example.test')->firstOrFail();
+        $this->assertNull($user->email_verified_at);
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => $user->email])->assertOk();
+        $body = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+        preg_match('~https?://[^\s]+~', $body, $reset);
+        parse_str((string) parse_url($reset[0], PHP_URL_QUERY), $query);
+        $this->travel(61)->minutes();
+        $this->postJson('/api/v1/auth/reset-password', ['email' => $user->email, 'token' => $query['token'], 'password' => 'new-password', 'password_confirmation' => 'new-password'])->assertUnprocessable();
+    }
+
+    public function test_google_and_unknown_accounts_do_not_receive_password_reset_links(): void
+    {
+        User::factory()->create(['email' => 'google@example.test', 'google_sub' => 'google-existing', 'password_login_enabled' => false]);
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'google@example.test'])->assertOk();
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'unknown@example.test'])->assertOk();
+        $this->assertCount(0, Mail::mailer()->getSymfonyTransport()->messages());
     }
 
     public function test_buyer_cannot_access_seller_or_admin_endpoints(): void
@@ -65,6 +134,21 @@ class AccountAndAfterSalesTest extends TestCase
         $this->actingAs($buyer)->getJson('/api/v1/seller/products')->assertForbidden();
         $this->actingAs($buyer)->getJson('/api/v1/seller/profile')->assertForbidden();
         $this->actingAs($buyer)->getJson('/api/v1/admin/dashboard')->assertForbidden();
+    }
+
+    public function test_admin_can_browse_public_catalog_but_cannot_checkout_as_buyer(): void
+    {
+        $this->fixture();
+        $admin = User::factory()->create()->refresh();
+        DB::table('users')->where('id', $admin->id)->update(['role' => 'admin']);
+        $admin->refresh();
+        $variantId = DB::table('variants')->where('sku', 'SAFE')->value('id');
+
+        $this->actingAs($admin)->getJson('/api/v1/categories')->assertOk();
+        $this->actingAs($admin)->getJson('/api/v1/products?q=Bowl')->assertOk()->assertJsonFragment(['name' => 'Bowl']);
+        $this->actingAs($admin)->getJson('/api/v1/variants/'.$variantId)->assertOk()->assertJsonPath('name', 'Bowl');
+        $this->actingAs($admin)->getJson('/api/v1/admin/dashboard')->assertOk();
+        $this->actingAs($admin)->postJson('/api/v1/checkout', [])->assertForbidden();
     }
 
     public function test_duplicate_seller_application_returns_a_validation_error(): void

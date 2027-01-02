@@ -23,10 +23,12 @@ class MarketplaceFoundationTest extends TestCase
 
     public function test_registration_login_and_authenticated_profile(): void
     {
-        $response = $this->postJson('/api/v1/auth/register', ['name' => 'Buyer', 'email' => 'buyer@example.test', 'password' => 'password123'])->assertCreated();
-        $this->withToken($response->json('token'))->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('email', 'buyer@example.test');
+        $this->postJson('/api/v1/auth/register', ['name' => 'Buyer', 'email' => 'buyer@example.test', 'password' => 'password123'])->assertCreated();
+        $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'password123'])->assertForbidden();
+        User::where('email', 'buyer@example.test')->update(['email_verified_at' => now()]);
         $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'wrong'])->assertUnprocessable();
-        $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'password123'])->assertOk()->assertJsonStructure(['token', 'user']);
+        $response = $this->postJson('/api/v1/auth/login', ['email' => 'buyer@example.test', 'password' => 'password123'])->assertOk()->assertJsonStructure(['token', 'user']);
+        $this->withToken($response->json('token'))->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('email', 'buyer@example.test');
     }
 
     public function test_ledger_rejects_unbalanced_posting(): void

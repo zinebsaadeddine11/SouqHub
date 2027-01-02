@@ -401,7 +401,7 @@ export function Workspace({
         sarl: 'SARL',
         sa: 'SA',
         cooperative: 'Coopérative',
-        individual: 'Artisan indépendant',
+        individual: 'Vendeur individuel',
       } as Record<string, string>
     )[code || ''] ||
     code ||
@@ -442,9 +442,12 @@ export function Workspace({
             <em>{area === 'seller' ? t('ws.seller_title_2') : area === 'admin' ? t('ws.admin_title_2') : t('ws.orders_title_2')}</em>
           </h1>
         </div>
-        <button className="underlined" onClick={() => void load()}>
-          <RefreshCw size={16} /> {t('ws.refresh')}
-        </button>
+        <div className="workspace-heading-actions">
+          {area === 'admin' && userRole === 'admin' && <button className="workspace-storefront" type="button" onClick={() => go('/')}>{t('nav.view_storefront')} <ArrowRight size={16} /></button>}
+          <button className="underlined" onClick={() => void load()}>
+            <RefreshCw size={16} /> {t('ws.refresh')}
+          </button>
+        </div>
       </div>
       {error && (
         <div className="notice" role="alert">

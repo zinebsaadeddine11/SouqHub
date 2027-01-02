@@ -10,7 +10,8 @@ class RequireGoogleIdentity
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! app()->environment('testing') && ! $request->user()?->google_sub) {
+        $user = $request->user();
+        if (! app()->environment('testing') && ! $user?->google_sub && ! ($user?->password_login_enabled && $user?->email_verified_at && in_array($user?->role, ['buyer', 'seller'], true))) {
             return response()->json(['message' => 'Please sign in with Google to continue.'], 401);
         }
 

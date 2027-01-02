@@ -66,7 +66,7 @@ export function ReviewForm({ lineId }: { lineId: number }) {
   );
 }
 
-function ReviewItem({ review, seller, onUpdate }: { review: Review; seller: boolean; onUpdate: () => void }) {
+function ReviewItem({ review, seller, readOnly, onUpdate }: { review: Review; seller: boolean; readOnly: boolean; onUpdate: () => void }) {
   const { t } = useI18n();
   const [reply, setReply] = useState(review.seller_reply || '');
   const [reason, setReason] = useState('');
@@ -117,7 +117,7 @@ function ReviewItem({ review, seller, onUpdate }: { review: Review; seller: bool
           <button className="link-action">Enregistrer la réponse ↗</button>
         </form>
       ) : (
-        token() && (
+        !readOnly && token() && (
           <>
             <button className="link-action" onClick={() => setReporting(!reporting)}>
               {t('reviews.report')}
@@ -145,7 +145,7 @@ function ReviewItem({ review, seller, onUpdate }: { review: Review; seller: bool
   );
 }
 
-export function Reviews({ variantId, seller = false }: { variantId?: number; seller?: boolean }) {
+export function Reviews({ variantId, seller = false, readOnly = false }: { variantId?: number; seller?: boolean; readOnly?: boolean }) {
   const { t } = useI18n();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ReviewPage | null>(null);
@@ -187,7 +187,7 @@ export function Reviews({ variantId, seller = false }: { variantId?: number; sel
       {error && <p role="alert">{error}</p>}
       {data?.data.length === 0 && <p>{t('reviews.none')}</p>}
       {data?.data.map((review) => (
-        <ReviewItem key={review.id} review={review} seller={seller} onUpdate={() => setRevision((r) => r + 1)} />
+        <ReviewItem key={review.id} review={review} seller={seller} readOnly={readOnly} onUpdate={() => setRevision((r) => r + 1)} />
       ))}
       {data && data.last_page > 1 && (
         <div className="pagination">

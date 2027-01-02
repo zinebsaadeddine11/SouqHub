@@ -1,0 +1,134 @@
+/* General marketplace layout, keeping the product data and existing journeys. */
+:root { --market-red: #b60917; --market-red-dark: #8c0712; --market-ink: #17151a; --market-line: #e4e3e3; }
+body { background: #faf9f9; color: var(--market-ink); }
+.announcement { background: #f1eeee; }
+.announcement .marquee-group, .announcement .marquee-group span { color: #5e5455; }
+header {
+  display: grid; grid-template-columns: auto minmax(240px, 1fr) auto;
+  grid-template-rows: auto auto; gap: 0 24px; align-items: center;
+  height: auto; min-height: 0; padding: 0 max(24px, calc((100% - 1320px) / 2));
+  background: #fff; border-color: var(--market-line);
+}
+header .brand { grid-column: 1; grid-row: 1; margin: 0; color: var(--market-red-dark); }
+header .brand span { color: inherit; }
+.header-search { grid-column: 2; grid-row: 1; display: flex; height: 46px; min-width: 0; margin-block: 20px; border: 1px solid #d6d2d2; background: #fff; }
+.header-search select { width: 140px; min-width: 0; padding-inline: 12px; border: 0; border-inline-end: 1px solid var(--market-line); background: #fff; color: #514b4d; font-size: 12px; }
+.header-search input { flex: 1; min-width: 0; padding-inline: 14px; border: 0; outline-offset: -3px; background: transparent; font-size: 14px; }
+.header-search button { display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; background: var(--market-red); color: #fff; font-size: 12px; font-weight: 700; }
+.header-search button:hover { background: var(--market-red-dark); }
+.header-actions { grid-column: 3; grid-row: 1; justify-self: end; }
+header nav { position: static; display: flex; grid-column: 1 / -1; grid-row: 2; gap: clamp(16px, 2.5vw, 36px); width: 100%; min-width: 0; padding: 0; border-top: 1px solid var(--market-line); background: #fff; }
+header nav button { min-height: 48px; color: #312d2f; font-size: 12px; letter-spacing: 0; text-transform: none; }
+header nav button:hover { color: var(--market-red); }
+header nav .nav-seller { margin-inline-start: auto; color: var(--market-red-dark); white-space: nowrap; }
+header .mobile-icon { display: none; }
+.bag span { background: var(--market-red); }
+.search-wrap { position: relative; z-index: 11; }
+
+.campaign-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(210px, 1fr); gap: 16px; max-width: 1320px; margin: 0 auto; padding: 32px 24px 0; }
+.campaign-layout:has(.campaign-side:empty) { grid-template-columns: 1fr; }
+.campaign-side:empty { display: none; }
+.hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); min-height: 380px; background: #8c0712; }
+.hero-copy { min-width: 0; padding: 42px 10%; justify-content: center; }
+.hero-copy .eyebrow, .hero-copy .hero-no, .hero-copy > p { color: #fff; }
+.hero-copy h1 { margin: 26px 0 16px; color: #fff; font-family: 'DM Sans', sans-serif; font-size: clamp(30px, 3vw, 44px); font-weight: 700; line-height: 1.08; letter-spacing: -.025em; }
+.hero-copy h1 em { color: inherit; font-style: normal; }
+.hero-copy > p { max-width: 400px; font-size: 14px; line-height: 1.6; }
+.hero-buttons { gap: 16px; margin-top: 24px; flex-wrap: wrap; }
+.hero-buttons .primary { min-height: 44px; background: #fff; color: var(--market-red-dark); font-size: 12px; letter-spacing: 0; text-transform: none; }
+.hero-buttons .primary:hover { background: #f1e8e8; }
+.hero-buttons .text-link { color: #fff; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.hero-bottom { display: none; }
+.hero-image { min-height: 380px; }
+.hero-image > img { object-position: center; }
+.hero-image::after { display: none; }
+.image-label { display: none; }
+.campaign-side { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.campaign-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; overflow: hidden; padding: 24px; padding-inline-end: 46%; text-align: start; background: #f0e8e6; color: var(--market-ink); }
+.campaign-tile:nth-child(2) { background: #eae8e2; }
+.campaign-tile::after { content: ''; position: absolute; inset-block: 0; inset-inline-end: 0; width: 42%; background: url('/images/marketplace-editorial.png') 23% 35% / auto 180% no-repeat; }
+.campaign-tile:nth-child(2)::after { background-position: 36% 85%; }
+.campaign-tile > span:first-child { font-size: 11px; color: #625a59; }
+.campaign-tile strong { font-size: clamp(18px, 1.8vw, 25px); line-height: 1.2; }
+.campaign-tile > span:last-child { display: inline-flex; align-items: center; gap: 8px; color: var(--market-red-dark); font-size: 12px; font-weight: 700; }
+.campaign-tile:hover { box-shadow: inset 0 0 0 1px #c6b6b5; }
+.market-benefits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1272px; margin: 20px auto 0; border: 1px solid var(--market-line); background: #fff; }
+.market-benefits > div { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 20px; font-size: 13px; font-weight: 600; }
+.market-benefits > div + div { border-inline-start: 1px solid var(--market-line); }
+.market-benefits svg { flex: 0 0 auto; color: #9b7600; }
+.collection.section { max-width: 1320px; margin: 0 auto; padding: 56px 24px; background: transparent; }
+.section-top h2 { margin: 8px 0; font-family: 'DM Sans', sans-serif; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; letter-spacing: -.02em; text-transform: none; }
+.section-top h2 em { font-style: normal; }
+.section-top p { font-size: 13px; }
+.filters { margin-top: 24px; }
+.filters button.active { border-color: var(--market-red); color: var(--market-red-dark); }
+.products { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.product-image { aspect-ratio: 1 / 1; background: #fff; border: 1px solid #efeeee; }
+.product-image img { object-fit: contain; }
+.product-meta { display: block; }
+.product-meta strong { display: block; margin-top: 8px; font-size: 15px; }
+.product-review-link { color: #655f60; }
+.market-shelves { max-width: 1320px; margin: 0 auto; padding-inline: 24px; }
+.market-shelf { padding: 12px 0 56px; }
+.market-shelf-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 0 20px; border-bottom: 1px solid var(--market-line); margin-bottom: 20px; }
+.market-shelf-head h2 { margin: 0; font-family: 'DM Sans', sans-serif; font-size: 24px; letter-spacing: 0; }
+.market-shelf-head button { display: flex; align-items: center; gap: 8px; color: var(--market-red-dark); font-size: 12px; }
+.primary, .action-row button.primary { background: var(--market-red-dark); }
+.primary:hover:not(:disabled), .action-row button.primary:hover:not(:disabled) { background: #70040d; }
+.profile-popover .primary { background: var(--market-red-dark); }
+.story { max-width: 1320px; margin: 0 auto; padding-inline: 24px; }
+.closing { background: var(--market-red-dark); }
+footer { padding-inline: max(24px, calc((100% - 1272px) / 2)); }
+[dir="rtl"] :is(.hero-copy h1, .section-top h2) { letter-spacing: 0; line-height: 1.3; }
+[dir="rtl"] .campaign-tile > span:last-child svg { transform: scaleX(-1); }
+
+@media (max-width: 1199px) {
+  .products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  header { gap: 0 16px; }
+  header nav { gap: 20px; }
+}
+@media (max-width: 1000px) {
+  header { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0 8px; padding-inline: 16px; }
+  header .mobile-icon { display: inline-flex; grid-column: 1; grid-row: 1; }
+  header .brand { grid-column: 2; grid-row: 1; justify-self: start; }
+  .header-actions { grid-column: 3; grid-row: 1; }
+  .header-search { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 4px 0 12px; }
+  header nav { display: none; position: absolute; top: 100%; inset-inline: 0; width: auto; padding: 8px 16px 16px; border: 1px solid var(--market-line); }
+  header nav.open { display: flex; flex-direction: column; gap: 0; }
+  header nav button { text-align: start; border-bottom: 1px solid var(--market-line); }
+  header nav .nav-seller { margin-inline-start: 0; }
+  .campaign-layout { grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); }
+  .market-benefits { margin-inline: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market-benefits > div:nth-child(3) { border-inline-start: 0; }
+  .market-benefits > div:nth-child(n+3) { border-top: 1px solid var(--market-line); }
+}
+@media (max-width: 767px) {
+  header { padding-inline: 16px; }
+  .header-search select { width: 106px; padding-inline: 8px; }
+  .header-search button { padding-inline: 14px; }
+  .header-search button span { display: none; }
+  .campaign-layout { grid-template-columns: 1fr; gap: 12px; padding: 20px 16px 0; }
+  .hero { grid-template-columns: 1fr; min-height: 0; }
+  .hero-copy { min-height: 0; padding: 32px 24px; }
+  .hero-copy h1 { margin: 20px 0 12px; font-size: clamp(28px, 8vw, 38px); }
+  .hero-copy > p { font-size: 14px; }
+  .hero-image { min-height: 220px; height: 220px; }
+  .campaign-side { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; gap: 12px; }
+  .campaign-tile { min-height: 135px; padding: 16px; }
+  .market-benefits { margin: 16px 16px 0; }
+  .market-benefits > div { padding: 14px 12px; font-size: 12px; }
+  .collection.section { padding: 40px 16px; }
+  .market-shelves { padding-inline: 16px; }
+  .market-shelf { padding-bottom: 40px; }
+  .products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+  .product-meta h3 { font-size: 13px; }
+  .story { padding-inline: 16px; }
+}
+@media (max-width: 360px) {
+  header { grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-rows: auto auto; }
+  header .brand { grid-column: 2; grid-row: 1; }
+  .header-actions { grid-column: 3; grid-row: 1; width: auto; }
+  .header-search { grid-column: 1 / -1; grid-row: 2; }
+  .header-actions > button { min-width: 32px; }
+  .lang-switch button { padding-inline: 4px; }
+}

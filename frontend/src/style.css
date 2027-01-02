@@ -46,6 +46,8 @@ footer>div:not(:first-child) button{color:#444}footer>div:not(:first-child) butt
 .lang-switch{display:inline-flex;border:1px solid #d4d4ce;background:#fafaf8}
 .lang-switch button{font-size:10px;font-weight:700;letter-spacing:.08em;padding:6px 10px;color:#666}
 .lang-switch button.active{background:#171717;color:#fff}
+.email-auth{max-width:380px}.email-auth form{margin-top:28px}.email-auth label{display:block;margin-bottom:16px}.email-auth input{width:100%}.email-auth .auth-error{color:#a3412a;font-size:13px;line-height:1.5;margin:0 0 16px}.auth-divider{display:flex;align-items:center;gap:12px;margin:24px 0;color:#666;font-size:13px}.auth-divider:before,.auth-divider:after{content:'';height:1px;background:#d6d6d0;flex:1}.auth-switch{font-size:13px;color:#666;margin-top:22px}.auth-switch button{padding:4px;text-decoration:underline;text-underline-offset:3px}.seller-signin .checkout-link{display:block;margin-top:20px}
+.auth-message{color:#36533e;font-size:13px;line-height:1.5;margin:16px 0}.auth-action{display:block;padding:8px 0;color:#704a3b;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .search-wrap{background:#fff;border-bottom:1px solid #ddd}
 .search-suggestions{padding:12px 6% 18px;border-top:1px solid #ecece7;display:grid;gap:6px}
 .search-suggestions button{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:12px;text-align:start;border-bottom:1px solid #f2f2ee}
@@ -131,3 +133,7 @@ html[dir="rtl"] .hero-copy{padding:45px 10% 35px 9%}
 .admin-tabs{margin-top:0;margin-bottom:28px;border-top:0;border-bottom:1px solid #d3d3ce;padding:10px 0}
 .team-box{margin:48px 0}
 .team-form{margin-bottom:20px}
+
+/* Keep the general-market navigation and filters usable on narrow screens. */
+@media(min-width:801px){header nav{gap:clamp(10px,1.7vw,28px)}header nav button{white-space:nowrap}.filters{flex-wrap:wrap}}
+.login-art{background:linear-gradient(#17171733,#17171766),url('/images/marketplace-editorial.png') center/cover}

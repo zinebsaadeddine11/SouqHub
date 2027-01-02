@@ -296,7 +296,7 @@ export function SellerApplication() {
                   <option value="sarl">SARL</option>
                   <option value="sa">SA</option>
                   <option value="cooperative">Coopérative</option>
-                  <option value="individual">Artisan individuel</option>
+                  <option value="individual">{t('onb.individual')}</option>
                 </select>
               </label>
               <label>

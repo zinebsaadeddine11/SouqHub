@@ -23,11 +23,13 @@ export function ProductDetail({
   go,
   add,
   canShop = true,
+  readOnly = false,
 }: {
   id: number;
   go: (path: string) => void;
   add: (product: CartProduct, button: HTMLButtonElement) => void;
   canShop?: boolean;
+  readOnly?: boolean;
 }) {
   const { t, money } = useI18n();
   const [item, setItem] = useState<Detail | null>(null);
@@ -106,7 +108,7 @@ export function ProductDetail({
         <h2>
           {t('detail.reviews_title_1')} <em>{t('detail.reviews_title_2')}</em>
         </h2>
-        <Reviews variantId={item.id} />
+        <Reviews variantId={item.id} readOnly={readOnly} />
       </section>
     </main>
   );

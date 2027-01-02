@@ -10,8 +10,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Http\RedirectResponse;
 
 class AuthController extends Controller
 {
@@ -49,23 +53,103 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
-        abort_unless(app()->environment('testing'), 404);
-        $data = $request->validate(['name' => 'required|string|max:100', 'email' => 'required|email|max:255|unique:users,email', 'password' => 'required|string|min:8|max:200']);
-        $user = User::create($data);
+        $this->ensureMailAvailable();
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate(['name' => 'required|string|max:100', 'email' => 'required|email|max:255|unique:users,email', 'password' => 'required|string|min:8|max:72']);
+        $user = new User($data);
+        $user->forceFill(['password_login_enabled' => true])->save();
 
-        return response()->json(['user' => $this->serializeUser($user), 'token' => $user->createToken('marketplace')->plainTextToken], 201);
+        $this->sendVerification($user);
+
+        return response()->json(['message' => 'Please verify your email address.', 'delivery' => $this->mailDelivery()], 201);
     }
 
     public function login(Request $request): JsonResponse
     {
-        abort_unless(app()->environment('testing'), 404);
-        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        $user = User::where('email', $data['email'])->first();
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string|max:72']);
+        $user = User::where('email', $data['email'])->where('password_login_enabled', true)->whereNull('google_sub')->whereNotIn('role', ['admin', 'moderator', 'finance', 'collaborator'])->first();
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => 'The provided credentials are incorrect.']);
         }
 
+        if (! $user->email_verified_at) {
+            return response()->json(['message' => 'Please verify your email address.', 'code' => 'email_unverified'], 403);
+        }
+
         return response()->json(['user' => $this->serializeUser($user), 'token' => $user->createToken('marketplace')->plainTextToken]);
+    }
+
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $this->ensureMailAvailable();
+        $data = $request->validate(['email' => 'required|email|max:255']);
+        $user = User::where('email', strtolower(trim($data['email'])))->where('password_login_enabled', true)->whereNull('google_sub')->whereNull('email_verified_at')->first();
+        if ($user) {
+            $this->sendVerification($user);
+        }
+
+        return response()->json(['message' => 'If eligible, a verification email has been sent.', 'delivery' => $this->mailDelivery()]);
+    }
+
+    public function verifyEmail(Request $request, int $id, string $hash): RedirectResponse
+    {
+        $user = User::whereKey($id)->where('password_login_enabled', true)->whereNull('google_sub')->firstOrFail();
+        abort_unless(hash_equals(sha1($user->email), $hash), 403);
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        return redirect()->away(rtrim(config('app.frontend_url'), '/').'/login?verified=1');
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $this->ensureMailAvailable();
+        $data = $request->validate(['email' => 'required|email|max:255']);
+        $user = User::where('email', strtolower(trim($data['email'])))->where('password_login_enabled', true)->whereNull('google_sub')->whereNotNull('email_verified_at')->whereIn('role', ['buyer', 'seller'])->first();
+        if ($user) {
+            $token = Password::broker()->createToken($user);
+            $url = rtrim(config('app.frontend_url'), '/').'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->email]);
+            Mail::raw("Pour choisir un nouveau mot de passe SouqHub, ouvre ce lien valable 60 minutes :\n\n{$url}\n\nSi tu n'as rien demandé, ignore cet e-mail.", fn ($message) => $message->to($user->email)->subject('Réinitialiser votre mot de passe SouqHub'));
+        }
+
+        return response()->json(['message' => 'If eligible, a reset email has been sent.', 'delivery' => $this->mailDelivery()]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate(['email' => 'required|email|max:255', 'token' => 'required|string', 'password' => 'required|string|min:8|max:72|confirmed']);
+        $user = User::where('email', $data['email'])->where('password_login_enabled', true)->whereNull('google_sub')->whereNotNull('email_verified_at')->whereIn('role', ['buyer', 'seller'])->first();
+        if (! $user) {
+            throw ValidationException::withMessages(['email' => 'This reset link is invalid or has expired.']);
+        }
+        $status = Password::broker()->reset($data, function (User $account, string $password): void {
+            $account->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            $account->tokens()->delete();
+        });
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages(['email' => 'This reset link is invalid or has expired.']);
+        }
+
+        return response()->json(['message' => 'Password reset.']);
+    }
+
+    private function sendVerification(User $user): void
+    {
+        $url = URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), ['id' => $user->id, 'hash' => sha1($user->email)]);
+        Mail::raw("Pour confirmer votre adresse e-mail SouqHub, ouvrez ce lien valable 60 minutes :\n\n{$url}\n\nSi vous n'avez pas créé de compte, ignorez cet e-mail.", fn ($message) => $message->to($user->email)->subject('Confirmez votre adresse e-mail SouqHub'));
+    }
+
+    private function mailDelivery(): string
+    {
+        return app()->environment('local') && config('mail.default') === 'log' ? 'local_log' : 'email';
+    }
+
+    private function ensureMailAvailable(): void
+    {
+        abort_if(app()->environment('production') && in_array(config('mail.default'), ['log', 'array'], true), 503, 'Email delivery is not configured.');
     }
 
     public function me(Request $request): JsonResponse
